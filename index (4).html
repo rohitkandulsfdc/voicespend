@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<title>VoiceSpend</title>
+<meta name="theme-color" content="#1B2A4A" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="VoiceSpend" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B2A4A; --navy2:#1C408F; --teal:#0097A9; --teal2:#46BDCC;
+    --ink:#16203a; --mut:#7c879b; --line:#e8ecf3; --bg:#f4f6fb; --card:#ffffff;
+    --good:#1f9d6b; --bad:#e2553d; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:'Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    background:var(--bg); color:var(--ink); overflow:hidden;
+  }
+  #app{height:100%;display:flex;flex-direction:column}
+
+  /* Header */
+  header{
+    background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);
+    color:#fff; padding:calc(var(--safe-t) + 18px) 20px 18px; flex-shrink:0;
+    display:flex;align-items:center;justify-content:space-between;
+    box-shadow:0 6px 22px rgba(27,42,74,.22);
+  }
+  header .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:.2px}
+  header .dot{width:10px;height:10px;border-radius:50%;background:var(--teal2);box-shadow:0 0 0 4px rgba(70,189,204,.25)}
+  header button.gear{background:rgba(255,255,255,.14);border:0;color:#fff;width:38px;height:38px;border-radius:11px;font-size:17px}
+
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px 110px}
+  .view{display:none;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* ---- Record view ---- */
+  .recwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:14px}
+  .hint{color:var(--mut);font-size:14px;margin:2px 0 26px;max-width:280px;line-height:1.45}
+  .micbtn{
+    position:relative;width:168px;height:168px;border-radius:50%;border:0;cursor:pointer;color:#fff;
+    background:radial-gradient(circle at 30% 28%,var(--teal2),var(--teal) 62%,#007987);
+    box-shadow:0 18px 40px rgba(0,151,169,.42),inset 0 2px 6px rgba(255,255,255,.35);
+    display:flex;align-items:center;justify-content:center;transition:transform .15s;
+  }
+  .micbtn:active{transform:scale(.96)}
+  .micbtn svg{width:62px;height:62px}
+  .micbtn.rec{background:radial-gradient(circle at 30% 28%,#ff8a73,var(--bad) 62%,#b53a26)}
+  .micbtn.rec::before,.micbtn.rec::after{
+    content:'';position:absolute;inset:0;border-radius:50%;border:3px solid rgba(226,85,61,.5);animation:pulse 1.6s ease-out infinite}
+  .micbtn.rec::after{animation-delay:.8s}
+  @keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+  .micbtn.busy{background:radial-gradient(circle at 30% 28%,#9fb0d6,#5e6f96 62%,#46557c);pointer-events:none}
+  .status{margin-top:22px;font-weight:600;font-size:17px;min-height:24px}
+  .timer{color:var(--teal);font-variant-numeric:tabular-nums;font-weight:600;font-size:15px;margin-top:4px;min-height:20px}
+
+  .resultcard{margin-top:26px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:18px;box-shadow:0 10px 30px rgba(27,42,74,.08);text-align:left;display:none}
+  .resultcard.show{display:block;animation:fade .3s}
+  .rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .rc-amt{font-size:26px;font-weight:700;color:var(--navy)}
+  .chip{font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(0,151,169,.12);color:var(--teal);white-space:nowrap}
+  .rc-note{color:var(--ink);margin-top:6px;font-size:15px}
+  .rc-meta{color:var(--mut);font-size:12.5px;margin-top:4px}
+  .rc-actions{display:flex;gap:8px;margin-top:14px}
+  .rc-actions button{flex:1;border:0;border-radius:11px;padding:11px;font-family:inherit;font-weight:600;font-size:14px}
+  .btn-undo{background:#fdeceA;color:var(--bad)}
+  .btn-ok{background:var(--navy);color:#fff}
+
+  .textrow{margin-top:30px;width:100%;display:flex;gap:8px}
+  .textrow input{flex:1;border:1px solid var(--line);background:#fff;border-radius:13px;padding:13px 15px;font-family:inherit;font-size:15px;outline:none}
+  .textrow input:focus{border-color:var(--teal2)}
+  .textrow button{border:0;background:var(--teal);color:#fff;border-radius:13px;padding:0 18px;font-weight:600;font-family:inherit}
+  .or{color:var(--mut);font-size:12px;margin-top:24px;letter-spacing:1px}
+
+  /* ---- History ---- */
+  .vhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .vhead h2{margin:0;font-size:20px;font-weight:600;color:var(--navy)}
+  .vhead .refresh{background:#fff;border:1px solid var(--line);border-radius:10px;width:38px;height:38px;font-size:16px;color:var(--navy)}
+  .exp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:10px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 14px rgba(27,42,74,.05)}
+  .exp .ic{width:42px;height:42px;border-radius:12px;background:rgba(28,64,143,.09);color:var(--navy2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .exp .mid{flex:1;min-width:0}
+  .exp .t{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .exp .s{color:var(--mut);font-size:12.5px;margin-top:1px}
+  .exp .amt{font-weight:700;color:var(--navy);font-size:15.5px;white-space:nowrap}
+  .exp .del{border:0;background:transparent;color:var(--mut);font-size:18px;padding:2px 4px;margin-left:2px}
+
+  /* ---- Insights ---- */
+  .kpis{display:flex;gap:12px;margin-bottom:18px}
+  .kpi{flex:1;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:16px;box-shadow:0 8px 22px rgba(27,42,74,.18)}
+  .kpi.alt{background:linear-gradient(135deg,var(--teal),#00798a)}
+  .kpi .k{font-size:12px;opacity:.8}
+  .kpi .v{font-size:23px;font-weight:700;margin-top:4px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 6px 18px rgba(27,42,74,.05)}
+  .panel h3{margin:0 0 14px;font-size:15px;color:var(--navy);font-weight:600}
+  .bar{margin-bottom:13px}
+  .bar .lab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .bar .lab b{font-weight:600}
+  .bar .track{height:9px;background:#eef1f7;border-radius:6px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--teal2),var(--teal));transition:width .6s ease}
+  .bar.m .fill{background:linear-gradient(90deg,var(--navy2),var(--navy))}
+
+  .empty{text-align:center;color:var(--mut);font-size:14px;padding:40px 10px}
+
+  /* Bottom nav */
+  nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);display:flex;padding:8px 8px calc(8px + var(--safe-b));z-index:20}
+  nav button{flex:1;background:transparent;border:0;font-family:inherit;color:var(--mut);font-size:11px;font-weight:500;
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px}
+  nav button svg{width:23px;height:23px}
+  nav button.on{color:var(--teal)}
+
+  /* Settings sheet */
+  .modal{position:fixed;inset:0;background:rgba(20,30,55,.45);display:none;align-items:flex-end;z-index:40}
+  .modal.show{display:flex}
+  .sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:22px 20px calc(24px + var(--safe-b));animation:up .3s ease}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .sheet h2{margin:0 0 4px;font-size:19px;color:var(--navy)}
+  .sheet p{color:var(--mut);font-size:13px;margin:0 0 16px;line-height:1.5}
+  .sheet label{font-size:13px;font-weight:600;color:var(--ink)}
+  .sheet input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-family:inherit;font-size:14px;margin:7px 0 14px;outline:none}
+  .sheet input:focus{border-color:var(--teal2)}
+  .sheet .row{display:flex;gap:10px}
+  .sheet .row button{flex:1;border:0;border-radius:12px;padding:14px;font-family:inherit;font-weight:600;font-size:15px}
+  .save{background:var(--navy);color:#fff}.test{background:rgba(0,151,169,.12);color:var(--teal)}
+  .tip{font-size:12px;color:var(--mut);margin-top:12px;line-height:1.5}
+
+  /* Toast */
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + var(--safe-b));background:var(--navy);color:#fff;
+    padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:500;opacity:0;transition:opacity .25s,transform .25s;z-index:60;pointer-events:none;max-width:88%;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><span class="dot"></span>VoiceSpend</div>
+    <button class="gear" onclick="openSettings()" aria-label="Settings">⚙</button>
+  </header>
+
+  <main>
+    <!-- RECORD -->
+    <section class="view active" id="v-record">
+      <div class="recwrap">
+        <p class="hint">Tap and say what you spent — e.g. <i>"480 rupees on lunch at Vaishali"</i></p>
+        <button class="micbtn" id="mic" onclick="toggleRec()" aria-label="Record">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        </button>
+        <div class="status" id="status">Tap to record</div>
+        <div class="timer" id="timer"></div>
+
+        <div class="resultcard" id="result"></div>
+
+        <div class="or">OR TYPE IT</div>
+        <div class="textrow">
+          <input id="textin" placeholder="e.g. 1200 groceries from DMart" enterkeyhint="send" />
+          <button onclick="sendText()">Add</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="v-history">
+      <div class="vhead"><h2>Recent</h2><button class="refresh" onclick="loadHistory()" aria-label="Refresh">↻</button></div>
+      <div id="histlist"><div class="empty">Pull data with ↻</div></div>
+    </section>
+
+    <!-- INSIGHTS -->
+    <section class="view" id="v-insights">
+      <div class="vhead"><h2>Insights</h2><button class="refresh" onclick="loadInsights()" aria-label="Refresh">↻</button></div>
+      <div id="insights"><div class="empty">Tap ↻ to load</div></div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="on" id="t-record" onclick="go('record')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      Record</button>
+    <button id="t-history" onclick="go('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 5-6"/></svg>
+      History</button>
+    <button id="t-insights" onclick="go('insights')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="4" height="9"/><rect x="10" y="4" width="4" height="16"/><rect x="17" y="8" width="4" height="12"/></svg>
+      Insights</button>
+  </nav>
+</div>
+
+<!-- Settings -->
+<div class="modal" id="settings">
+  <div class="sheet">
+    <h2>Settings</h2>
+    <p>Paste your Apps Script Web App URL (ending in <b>/exec</b>). It’s saved only on this device.</p>
+    <label>Backend URL</label>
+    <input id="urlin" placeholder="https://script.google.com/macros/s/.../exec" inputmode="url" />
+    <div class="row">
+      <button class="test" onclick="testConn()">Test</button>
+      <button class="save" onclick="saveSettings()">Save</button>
+    </div>
+    <div class="tip">Deploy the script as <b>Execute as: Me</b> + <b>Who has access: Anyone</b>, or the phone will get a Google login page instead of data.</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------ */
+const LS='voicespend.url';
+let API = localStorage.getItem(LS) || '';
+let mediaRec=null, chunks=[], stream=null, recording=false, tInt=null, t0=0, lastId=null;
+
+/* ---- nav ---- */
+function go(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));
+  document.getElementById('v-'+v).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
+  document.getElementById('t-'+v).classList.add('on');
+  if(v==='history') loadHistory();
+  if(v==='insights') loadInsights();
+}
+/* ---- settings ---- */
+function openSettings(){ document.getElementById('urlin').value=API; document.getElementById('settings').classList.add('show'); }
+function saveSettings(){
+  const u=document.getElementById('urlin').value.trim();
+  if(!u){toast('Enter a URL');return;}
+  API=u; localStorage.setItem(LS,u); document.getElementById('settings').classList.remove('show'); toast('Saved');
+}
+async function testConn(){
+  const u=document.getElementById('urlin').value.trim(); if(!u){toast('Enter a URL');return;}
+  toast('Testing…');
+  try{ const r=await fetch(u+'?action=ping'); const j=await r.json();
+    toast(j&&j.ok?'✓ Connected':'Reached, unexpected reply'); }
+  catch(e){ toast('✗ Could not reach backend'); }
+}
+document.getElementById('settings').addEventListener('click',e=>{ if(e.target.id==='settings') e.target.classList.remove('show'); });
+
+/* ---- toast ---- */
+let toT;
+function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(toT); toT=setTimeout(()=>el.classList.remove('show'),2600); }
+
+/* ---- POST helper (text/plain => no CORS preflight) ---- */
+async function post(payload){
+  if(!API) throw new Error('Set your backend URL in Settings first.');
+  const r=await fetch(API,{method:'POST',redirect:'follow',body:JSON.stringify(payload)});
+  const j=await r.json();
+  if(!j.ok) throw new Error(j.error||'Server error');
+  return j;
+}
+
+/* ---- recording ---- */
+function pickMime(){
+  const c=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/aac','audio/mpeg'];
+  for(const m of c){ if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; }
+  return ''; // Safari falls back to audio/mp4
+}
+function nameFor(mime){
+  if(mime.indexOf('webm')>=0) return 'audio.webm';
+  if(mime.indexOf('mpeg')>=0) return 'audio.mp3';
+  return 'audio.m4a';
+}
+async function toggleRec(){
+  if(!API){ openSettings(); toast('Add your backend URL first'); return; }
+  if(recording){ stopRec(); return; }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    toast('Microphone blocked — allow mic access'); setStatus('Mic permission denied'); return;
+  }
+  const mime=pickMime();
+  try{ mediaRec = mime? new MediaRecorder(stream,{mimeType:mime}) : new MediaRecorder(stream); }
+  catch(e){ mediaRec = new MediaRecorder(stream); }
+  chunks=[];
+  mediaRec.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+  mediaRec.onstop=onStopped;
+  mediaRec.start();
+  recording=true;
+  document.getElementById('mic').classList.add('rec');
+  setStatus('Listening… tap to stop');
+  hideResult();
+  t0=Date.now(); tInt=setInterval(tick,200); tick();
+}
+function stopRec(){
+  if(!mediaRec) return;
+  recording=false; clearInterval(tInt);
+  document.getElementById('mic').classList.remove('rec');
+  document.getElementById('mic').classList.add('busy');
+  setStatus('Transcribing…'); document.getElementById('timer').textContent='';
+  try{ mediaRec.stop(); }catch(e){}
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+}
+function tick(){
+  const s=Math.floor((Date.now()-t0)/1000);
+  document.getElementById('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+async function onStopped(){
+  const mime=(mediaRec&&mediaRec.mimeType)||pickMime()||'audio/mp4';
+  const blob=new Blob(chunks,{type:mime});
+  if(blob.size<800){ resetMic('Too short — try again'); return; }
+  const reader=new FileReader();
+  reader.onloadend=async()=>{
+    const b64=String(reader.result).split(',')[1];
+    try{
+      const j=await post({action:'voice',audio:b64,mime:mime,filename:nameFor(mime)});
+      showResult(j.expense); resetMic('Tap to record');
+    }catch(e){ resetMic('Error'); toast(e.message); }
+  };
+  reader.readAsDataURL(blob);
+}
+function resetMic(msg){ document.getElementById('mic').classList.remove('busy','rec'); setStatus(msg); }
+function setStatus(m){ document.getElementById('status').textContent=m; }
+
+/* ---- typed fallback ---- */
+async function sendText(){
+  const el=document.getElementById('textin'); const v=el.value.trim();
+  if(!v){return;} if(!API){openSettings();toast('Add your backend URL first');return;}
+  el.blur(); setStatus('Adding…');
+  try{ const j=await post({action:'text',text:v}); el.value=''; showResult(j.expense); setStatus('Tap to record'); }
+  catch(e){ setStatus('Tap to record'); toast(e.message); }
+}
+document.getElementById('textin').addEventListener('keydown',e=>{ if(e.key==='Enter') sendText(); });
+
+/* ---- result card ---- */
+function money(a,c){ const sym=c==='INR'?'₹':(c==='USD'?'$':(c==='AUD'?'A$':(c+' '))); return sym+Number(a).toLocaleString('en-IN'); }
+function showResult(x){
+  lastId=x.id;
+  const r=document.getElementById('result');
+  r.innerHTML=
+    '<div class="rc-top"><div class="rc-amt">'+money(x.amount,x.currency)+'</div><span class="chip">'+esc(x.category)+'</span></div>'+
+    '<div class="rc-note">'+esc(x.note||'')+'</div>'+
+    '<div class="rc-meta">'+esc(x.merchant?x.merchant+' · ':'')+esc(x.date)+'</div>'+
+    '<div class="rc-actions"><button class="btn-undo" onclick="undoLast()">Undo</button><button class="btn-ok" onclick="hideResult()">Got it</button></div>';
+  r.classList.add('show');
+}
+function hideResult(){ document.getElementById('result').classList.remove('show'); }
+async function undoLast(){
+  if(!lastId) return hideResult();
+  try{ await post({action:'delete',id:lastId}); toast('Removed'); }catch(e){ toast(e.message); }
+  hideResult();
+}
+
+/* ---- history ---- */
+async function loadHistory(){
+  const box=document.getElementById('histlist'); box.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const j=await post({action:'recent',limit:40});
+    if(!j.items.length){ box.innerHTML='<div class="empty">No expenses yet. Go record one!</div>'; return; }
+    box.innerHTML=j.items.map(x=>
+      '<div class="exp"><div class="ic">'+icon(x.category)+'</div>'+
+      '<div class="mid"><div class="t">'+esc(x.note||x.category)+'</div>'+
+      '<div class="s">'+esc(x.category)+(x.merchant?' · '+esc(x.merchant):'')+' · '+esc(x.date)+'</div></div>'+
+      '<div class="amt">'+money(x.amount,x.currency)+'</div>'+
+      '<button class="del" onclick="delHist(\''+x.id+'\',this)">✕</button></div>'
+    ).join('');
+  }catch(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
+}
+async function delHist(id,btn){
+  try{ await post({action:'delete',id:id}); const row=btn.closest('.exp'); row.style.opacity=.3; setTimeout(loadHistory,250); toast('Deleted'); }
+  catch(e){ toast(e.message); }
+}
+
+/* ---- insights ---- */
+async function loadInsights(){
+  const box=document.getElementById('insights'); box.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const [s,m]=await Promise.all([post({action:'summary'}),post({action:'monthly'})]);
+    const sum=s.summary, months=m.months;
+    const cats=sum.categories, maxC=Math.max(1,...cats.map(c=>c.amount));
+    const last6=months.slice(-6), maxM=Math.max(1,...last6.map(x=>x.total));
+    const cur='₹';
+    let html=
+      '<div class="kpis"><div class="kpi"><div class="k">This month</div><div class="v">'+cur+Number(sum.total).toLocaleString('en-IN')+'</div></div>'+
+      '<div class="kpi alt"><div class="k">Entries</div><div class="v">'+sum.count+'</div></div></div>';
+    html+='<div class="panel"><h3>By category · '+sum.month+'</h3>'+
+      (cats.length? cats.map(c=>bar(c.category,c.amount,maxC,cur,false)).join('') : '<div class="empty">No spends this month</div>')+'</div>';
+    if(last6.length>1){
+      html+='<div class="panel"><h3>Monthly trend</h3>'+last6.map(x=>bar(x.month,x.total,maxM,cur,true)).join('')+'</div>';
+    }
+    box.innerHTML=html;
+  }catch(e){ box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
+}
+function bar(label,val,max,cur,isMonth){
+  const pct=Math.round(val/max*100);
+  return '<div class="bar'+(isMonth?' m':'')+'"><div class="lab"><span>'+esc(label)+'</span><b>'+cur+Number(val).toLocaleString('en-IN')+'</b></div>'+
+         '<div class="track"><div class="fill" style="width:'+pct+'%"></div></div></div>';
+}
+
+/* ---- misc ---- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function icon(cat){
+  const m={'Food & Dining':'🍽️','Groceries':'🛒','Transport':'🚗','Shopping':'🛍️','Bills & Utilities':'💡',
+    'Entertainment':'🎬','Health':'💊','Travel':'✈️','Education':'📚','Rent':'🏠','Investments':'📈','Gifts':'🎁','Other':'•'};
+  return m[cat]||'•';
+}
+/* service worker */
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+/* first run */
+if(!API){ setStatus('Tap ⚙ to connect your sheet'); }
+</script>
+</body>
+</html>
